@@ -180,6 +180,7 @@ juicefs format \
 | [Swift](#swift)                             | `swift`    |
 | [MinIO](#minio)                             | `minio`    |
 | [WebDAV](#webdav)                           | `webdav`   |
+| [中国移动云盘（实验性）](#中国移动云盘实验性) | `yun139`   |
 | [HDFS](#hdfs)                               | `hdfs`     |
 | [Apache Ozone](#apache-ozone)               | `s3`       |
 | [Redis](#redis)                             | `redis`    |
@@ -964,6 +965,25 @@ juicefs format \
     ... \
     myjfs
 ```
+
+### 中国移动云盘（实验性）
+
+JuiceFS 提供面向中国移动云盘 `personal_new` 的实验性对象存储适配器。该适配器依赖移动云盘的非公开接口，仅建议用于个人归档、实验或非唯一副本，不建议作为生产主存储。默认会先调用 personal 路由查询接口，再使用返回的完整业务地址；业务地址中的路径前缀（例如 `/hcy`）会被保留。
+
+适配器使用固定的 `JuiceFS/objects/00`～`FF` 目录，并将完整 JuiceFS 对象 key 编码为无填充 Base64URL 文件名。`--session-token` 必须是预先获取的移动云盘 Authorization，不支持在挂载进程中执行账号密码登录。若当前路由服务要求 `x-yun-app-key`，可将该值通过 `--access-key` 传入；它只用于请求头，不会写入日志。示例：
+
+```bash
+juicefs format \
+    --storage yun139 \
+    --bucket 'https://yun.139.com?root-id=%2F&max-uploads=2' \
+    --session-token <authorization> \
+    ... \
+    myjfs
+```
+
+首次初始化会在根目录下创建 `JuiceFS/objects` 及 256 个桶目录。对象后端内部会执行移动云盘的分片上传，但 JuiceFS 对外不提供 multipart 接口；建议将 bucket 查询参数 `max-uploads` 从 2 开始逐步压测。移动云盘的 Authorization、临时上传/下载 URL 和本地元数据必须分别安全保存，不能把移动云盘中的 `JuiceFS` 目录当作普通网盘目录手工修改。
+
+如果需要在脱敏测试环境或代理服务中固定业务地址，可通过 bucket 查询参数传入 `api-host`，例如 `https://yun.139.com?api-host=https%3A%2F%2Fexample.invalid%2Fhcy`；此时会跳过动态路由发现。`api-host` 只建议用于测试和诊断，不要把一次联调得到的动态业务域名固化为生产配置。
 
 ### HDFS
 
